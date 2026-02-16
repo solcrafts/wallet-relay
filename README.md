@@ -56,6 +56,13 @@ node test.js
 
 Optional env for `test.js`:
 
-- `TEST_CHAIN=mainnet|devnet|testnet`
+- `TEST_CHAIN=mainnet` (tests are pinned to mainnet)
 - `TEST_MODE=tx|send|msg`
 - `TEST_TIMEOUT_MS=45000`
+- `TEST_SEND_TO=<recipient pubkey>` (required for `TEST_MODE=send`)
+
+`TEST_MODE=send` behavior:
+
+- sends exactly `0.001 SOL` (`1,000,000` lamports)
+- recipient comes from `.env` `TEST_SEND_TO` (fallback: `TEST_RECIPIENT`)
+- request `chainId` is always `mainnet`

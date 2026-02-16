@@ -6,17 +6,13 @@ const { Connection, PublicKey, SystemProgram, Transaction } = require('@solana/w
 
 const SERVER_URL = process.env.WS_URL || 'ws://localhost:8080';
 const TARGET_ADDRESS = process.env.TARGET_ADDRESS;
-const DEFAULT_TEST_CHAIN = 'devnet';
-const CHAIN_IDS = ['mainnet', 'devnet', 'testnet'];
+const SEND_RECIPIENT = process.env.TEST_SEND_TO || process.env.TEST_RECIPIENT;
+const SEND_LAMPORTS = 1_000_000; // 0.001 SOL
+const DEFAULT_TEST_CHAIN = 'mainnet';
 const RPC_BY_CHAIN = {
   mainnet: 'https://api.mainnet-beta.solana.com',
   devnet: 'https://api.devnet.solana.com',
   testnet: 'https://api.testnet.solana.com'
-};
-const LEGACY_CHAIN_BY_ID = {
-  101: 'mainnet',
-  103: 'devnet',
-  102: 'testnet'
 };
 
 if (!TARGET_ADDRESS) {
@@ -47,20 +43,9 @@ const senderAuthPubkey = authPubkeyFormat === 'base58' ? senderPublicKeyBase58 :
 
 function getTestChain() {
   const direct = String(process.env.TEST_CHAIN || '').trim().toLowerCase();
-  if (direct) {
-    if (CHAIN_IDS.includes(direct)) return direct;
-    console.warn(`[Warn] Unsupported TEST_CHAIN="${direct}", fallback to ${DEFAULT_TEST_CHAIN}.`);
-    return DEFAULT_TEST_CHAIN;
+  if (direct && direct !== DEFAULT_TEST_CHAIN) {
+    console.warn(`[Warn] TEST_CHAIN=${direct} ignored. Relay tests are pinned to ${DEFAULT_TEST_CHAIN}.`);
   }
-
-  const legacyRaw = String(process.env.TEST_CHAIN_ID || '').trim();
-  if (legacyRaw) {
-    const mapped = LEGACY_CHAIN_BY_ID[Number(legacyRaw)];
-    if (mapped) return mapped;
-    console.warn('[Warn] Unsupported TEST_CHAIN_ID, fallback to devnet. Use TEST_CHAIN=mainnet|devnet|testnet.');
-    return DEFAULT_TEST_CHAIN;
-  }
-
   return DEFAULT_TEST_CHAIN;
 }
 
@@ -73,11 +58,17 @@ async function buildSerializedTransferTx(chainId, feePayerAddress) {
   const connection = new Connection(rpcUrl, 'confirmed');
 
   const from = new PublicKey(feePayerAddress);
-  const to = new PublicKey(process.env.TEST_RECIPIENT || feePayerAddress);
+  const mode = String(process.env.TEST_MODE || 'tx').toLowerCase();
+  const toAddress = mode === 'send' ? SEND_RECIPIENT : (SEND_RECIPIENT || feePayerAddress);
+  if (!toAddress) {
+    console.error('Error: TEST_SEND_TO (or TEST_RECIPIENT) is required for send mode.');
+    process.exit(1);
+  }
+  const to = new PublicKey(toAddress);
 
-  const lamports = Number(process.env.TEST_LAMPORTS || '1000');
+  const lamports = mode === 'send' ? SEND_LAMPORTS : Number(process.env.TEST_LAMPORTS || '1000');
   if (!Number.isInteger(lamports) || lamports <= 0) {
-    console.error('Error: TEST_LAMPORTS must be a positive integer.');
+    console.error('Error: invalid transfer lamports.');
     process.exit(1);
   }
 
@@ -107,6 +98,10 @@ async function runTest() {
   console.log(`[Config] Test Mode: ${mode}`);
   console.log(`[Config] Test Chain (chainId): ${testChain}`);
   console.log(`[Config] Test RPC: ${testRpc}`);
+  if (mode === 'send') {
+    console.log(`[Config] Send Recipient: ${SEND_RECIPIENT || '(missing)'}`);
+    console.log(`[Config] Send Amount: 0.001 SOL (${SEND_LAMPORTS} lamports)`);
+  }
   console.log(`[Config] Signer PubKey (hex): ${senderPublicKeyHex}`);
   console.log(`[Config] Signer PubKey (base58): ${senderPublicKeyBase58}`);
   console.log(`[Config] Auth PubKey Format: ${authPubkeyFormat}`);

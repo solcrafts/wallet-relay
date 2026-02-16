@@ -6,9 +6,9 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test.js",
-    "test:tx": "set TEST_MODE=tx&& node test.js",
-    "test:msg": "set TEST_MODE=msg&& node test.js",
-    "test:send": "set TEST_MODE=send&& node test.js"
+    "test:tx": "set TEST_MODE=tx&& set TEST_CHAIN=mainnet&& node test.js",
+    "test:msg": "set TEST_MODE=msg&& set TEST_CHAIN=mainnet&& node test.js",
+    "test:send": "set TEST_MODE=send&& set TEST_CHAIN=mainnet&& node test.js"
   },
   "dependencies": {
     "@solana/web3.js": "^1.98.4",
